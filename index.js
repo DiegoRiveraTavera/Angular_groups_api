@@ -6,6 +6,25 @@ const app = express()
 app.use(express.json())
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
+
+// GET /user/:userId → grupos donde está el usuario
+app.get('/user/:userId', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT g.*,
+        (SELECT COUNT(*) FROM user_groups ug WHERE ug.group_id = g.id) as members_count,
+        (SELECT COUNT(*) FROM tickets t WHERE t.group_id = g.id) as tickets_count
+      FROM groups g
+      INNER JOIN user_groups ug ON g.id = ug.group_id
+      WHERE ug.user_id = $1
+    `, [req.params.userId])
+    res.json(result.rows)
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ message: 'Error al obtener grupos del usuario' })
+  }
+})
+
 // GET /:id/members
 app.get('/:id/members', async (req, res) => {
   try {
@@ -67,7 +86,12 @@ app.delete('/:id/members/:userId', async (req, res) => {
 
 // GET / → localhost:4000/groups
 app.get('/', async (req, res) => {
-  const result = await pool.query('SELECT * FROM groups')
+  const result = await pool.query(`
+    SELECT g.*,
+      (SELECT COUNT(*) FROM user_groups ug WHERE ug.group_id = g.id) as members_count,
+      (SELECT COUNT(*) FROM tickets t WHERE t.group_id = g.id) as tickets_count
+    FROM groups g
+  `)
   res.json(result.rows)
 })
 
